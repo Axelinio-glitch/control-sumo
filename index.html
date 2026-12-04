@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Control Robot Sumo</title>
+<style>
+  :root {
+    --bg: #111418;
+    --panel: #1b2027;
+    --line: #2c333d;
+    --text: #e8ecf1;
+    --muted: #8a94a3;
+    --ok: #2fbf71;
+    --warn: #e0a526;
+    --err: #ff8a7a;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+  header {
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  h1 { font-size: 20px; margin: 0; letter-spacing: .5px; }
+  h1 span { color: #e8452c; }
+  .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  label { font-size: 14px; color: var(--muted); }
+  select, input[type=text] {
+    background: #252c35; color: var(--text);
+    border: 1px solid var(--line); border-radius: 8px;
+    padding: 8px; font-size: 14px;
+  }
+  button.btn {
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: #252c35;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button.btn:hover { background: #2d3540; }
+  button.btn:disabled { opacity: .45; cursor: not-allowed; }
+  button.btn.primary { background: var(--c); border-color: var(--c); color: #fff; }
+  button.btn.primary:hover:not(:disabled) { filter: brightness(1.1); }
+
+  .notice {
+    max-width: 1008px; margin: 0 auto 8px; padding: 0 16px;
+    font-size: 13px; color: var(--err); line-height: 1.4;
+  }
+  .notice:empty { display: none; }
+
+  .players {
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: 0 8px 8px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+  .player {
+    --c: #e8452c;
+    flex: 1 1 400px;
+    max-width: 500px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-top: 4px solid var(--c);
+    border-radius: 14px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .player[data-p="2"] { --c: #2f7fe8; }
+  .p-head { width: 100%; display: flex; align-items: center; gap: 10px; }
+  .p-tag {
+    background: var(--c); color: #fff; font-weight: 800; font-size: 13px;
+    border-radius: 6px; padding: 4px 8px; white-space: nowrap;
+  }
+  .p-name { flex: 1; min-width: 0; font-weight: 700; }
+  .status { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; background: #555; }
+  .dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .dot.busy { background: var(--warn); }
+
+  .p-conn { width: 100%; display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .p-conn .btn { flex: 1; min-width: 110px; }
+  .hint { width: 100%; font-size: 13px; color: var(--muted); margin: 10px 0 0; line-height: 1.4; min-height: 18px; }
+  .hint.err { color: var(--err); }
+
+  .pad {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    gap: 12px;
+    width: min(82vw, 330px);
+    aspect-ratio: 1;
+    margin: 16px 0 8px;
+  }
+  .dir {
+    border: none;
+    border-radius: 18px;
+    background: #252c35;
+    color: var(--text);
+    font-size: 42px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    touch-action: none;
+    transition: transform .05s, background .05s;
+    box-shadow: 0 4px 0 #0b0d10;
+  }
+  .dir.active {
+    background: var(--c);
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 #0b0d10;
+  }
+  .up    { grid-column: 2; grid-row: 1; }
+  .left  { grid-column: 1; grid-row: 2; }
+  .stop  { grid-column: 2; grid-row: 2; font-size: 17px; font-weight: 800; background: #3a1f1c; color: #ffb3a7; }
+  .right { grid-column: 3; grid-row: 2; }
+  .down  { grid-column: 2; grid-row: 3; }
+
+  .readout {
+    display: flex; justify-content: space-between;
+    font-size: 13px; color: var(--muted);
+    width: min(82vw, 330px);
+  }
+  .readout b { color: var(--text); font-family: ui-monospace, Consolas, monospace; }
+  .keys { font-size: 12px; color: var(--muted); margin-top: 10px; }
+  kbd {
+    background: #252c35; border: 1px solid var(--line); border-radius: 4px;
+    padding: 1px 5px; font-family: ui-monospace, Consolas, monospace; font-size: 11px;
+  }
+  /* En celular: sin pistas de teclado ni modo de 2 jugadores */
+  @media (hover: none) and (pointer: coarse) {
+    .keys, #btnMode, footer kbd, .k-space { display: none; }
+    .player { flex-basis: 100%; }
+  }
+  footer { font-size: 12px; color: var(--muted); padding: 8px 16px 24px; text-align: center; line-height: 1.5; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>ROBOT <span>SUMO</span></h1>
+  <div class="toolbar">
+    <label for="baud">Baudios:</label>
+    <select id="baud">
+      <option value="9600" selected>9600 (de fábrica)</option>
+      <option value="38400">38400</option>
+      <option value="57600">57600</option>
+      <option value="115200">115200</option>
+    </select>
+    <button class="btn" id="btnMode">+ Jugador 2 en esta compu</button>
+  </div>
+</header>
+
+<p class="notice" id="notice"></p>
+
+<main class="players" id="players"></main>
+
+<template id="playerTpl">
+  <section class="player">
+    <div class="p-head">
+      <span class="p-tag"></span>
+      <input type="text" class="p-name" maxlength="24" placeholder="Nombre del robot">
+      <div class="status"><div class="dot"></div><span class="st">Desconectado</span></div>
+    </div>
+    <div class="p-conn">
+      <button class="btn primary act-serial">Conectar HC-06 / BT-04</button>
+      <button class="btn act-ble">BLE</button>
+      <button class="btn act-off" disabled>Desconectar</button>
+    </div>
+    <p class="hint"></p>
+    <div class="pad">
+      <button class="dir up"    data-cmd="F" aria-label="Adelante">▲</button>
+      <button class="dir left"  data-cmd="L" aria-label="Izquierda">◀</button>
+      <button class="dir stop"  data-cmd="S" aria-label="Alto">ALTO</button>
+      <button class="dir right" data-cmd="R" aria-label="Derecha">▶</button>
+      <button class="dir down"  data-cmd="B" aria-label="Atrás">▼</button>
+    </div>
+    <div class="readout">
+      <span>Movimiento: <b class="mv">Detenido</b></span>
+      <span>Comando: <b class="cm">S</b></span>
+    </div>
+    <div class="keys"></div>
+  </section>
+</template>
+
+<footer>
+  Mantén presionado un botón para moverte; al soltarlo el robot se detiene.<span class="k-space"> <kbd>Espacio</kbd> detiene a todos.</span><br>
+  Antes de conectar, empareja tu módulo en los ajustes de Bluetooth del celular o la compu (PIN 1234 o 0000). Ponle un nombre distinto a cada robot.
+</footer>
+
+<script>
+(() => {
+  // Comandos que entiende el Arduino (ver robot_sumo.ino)
+  const NAMES = { F: "Adelante", B: "Atrás", L: "Izquierda", R: "Derecha", S: "Detenido" };
+  const REPEAT_MS = 100;  // el Arduino se detiene si deja de recibir comandos por 300 ms
+  const SPP_UUID = "00001101-0000-1000-8000-00805f9b34fb"; // perfil serie (HC-06 / BT-04)
+  const BLE_SERVICE = 0xffe0, BLE_CHAR = 0xffe1;            // HM-10 / BT05 y similares
+  const encoder = new TextEncoder();
+  const hasSerial = "serial" in navigator;
+  const hasBle = "bluetooth" in navigator;
+  const isAndroid = /Android/i.test(navigator.userAgent);
+  const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  // Guardado seguro: algunos navegadores bloquean localStorage
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch {} }
+  };
+
+  const KEYMAPS = {
+    // Con un solo jugador, flechas y WASD controlan al jugador 1
+    single: { 1: { ArrowUp: "F", ArrowDown: "B", ArrowLeft: "L", ArrowRight: "R", KeyW: "F", KeyS: "B", KeyA: "L", KeyD: "R" } },
+    // Con dos jugadores: WASD = jugador 1, flechas = jugador 2
+    dual: {
+      1: { KeyW: "F", KeyS: "B", KeyA: "L", KeyD: "R" },
+      2: { ArrowUp: "F", ArrowDown: "B", ArrowLeft: "L", ArrowRight: "R" }
+    }
+  };
+  const KEY_HINTS = {
+    single: { 1: "Teclado: <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> o <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>" },
+    dual: {
+      1: "Teclado: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>",
+      2: "Teclado: <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd>"
+    }
+  };
+
+  class Player {
+    constructor(num) {
+      this.num = num;
+      this.link = null;
+      this.current = "S";
+      this.timer = null;
+      this.writing = false;
+      this.activeButton = null;
+      this.heldKeys = [];
+
+      const el = document.getElementById("playerTpl").content.firstElementChild.cloneNode(true);
+      el.dataset.p = num;
+      this.el = el;
+      const q = (s) => el.querySelector(s);
+      this.dot = q(".dot"); this.st = q(".st"); this.hint = q(".hint");
+      this.mv = q(".mv"); this.cm = q(".cm"); this.keys = q(".keys");
+      this.btnSerial = q(".act-serial"); this.btnBle = q(".act-ble"); this.btnOff = q(".act-off");
+      this.dirButtons = [...el.querySelectorAll(".dir")];
+
+      q(".p-tag").textContent = "J" + num;
+      const name = q(".p-name");
+      name.value = store.get("sumo-name-" + num) || "";
+      name.addEventListener("input", () => store.set("sumo-name-" + num, name.value));
+      name.addEventListener("keydown", (e) => e.stopPropagation()); // escribir el nombre no mueve el robot
+      name.addEventListener("keyup", (e) => e.stopPropagation());
+
+      this.btnSerial.addEventListener("click", () => this.connectSerial());
+      this.btnBle.addEventListener("click", () => this.connectBle());
+      this.btnOff.addEventListener("click", () => this.disconnect());
+
+      this.dirButtons.forEach(btn => {
+        btn.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          btn.setPointerCapture(e.pointerId);
+          this.activeButton = btn;
+          this.setCommand(btn.dataset.cmd);
+        });
+        const release = () => {
+          if (this.activeButton === btn) { this.activeButton = null; this.setCommand(this.keyCommand()); }
+        };
+        btn.addEventListener("pointerup", release);
+        btn.addEventListener("pointercancel", release);
+        btn.addEventListener("lostpointercapture", release);
+        btn.addEventListener("contextmenu", (e) => e.preventDefault());
+      });
+
+      this.refreshButtons();
+      this.setHint(hasSerial ? "Pulsa Conectar y elige el puerto o dispositivo de tu robot." : "");
+    }
+
+    setStatus(state, text) {
+      this.dot.className = "dot" + (state === "on" ? " on" : state === "busy" ? " busy" : "");
+      this.st.textContent = text;
+    }
+    setHint(text, isError = false) {
+      this.hint.textContent = text;
+      this.hint.className = "hint" + (isError ? " err" : "");
+    }
+    refreshButtons() {
+      const c = !!this.link;
+      this.btnSerial.disabled = c || !hasSerial;
+      this.btnBle.disabled = c || !hasBle;
+      this.btnOff.disabled = !c;
+    }
+
+    async send(cmd) {
+      if (!this.link || this.writing) return;
+      this.writing = true;
+      try { await this.link.write(cmd); }
+      catch (e) { console.error(e); this.handleLost("Se perdió la conexión."); }
+      finally { this.writing = false; }
+    }
+    setCommand(cmd) {
+      this.current = cmd;
+      this.mv.textContent = NAMES[cmd];
+      this.cm.textContent = cmd;
+      this.dirButtons.forEach(b => b.classList.toggle("active", b.dataset.cmd === cmd && cmd !== "S"));
+      this.send(cmd);
+    }
+    keyCommand() {
+      const map = KEYMAPS[mode][this.num] || {};
+      const last = this.heldKeys[this.heldKeys.length - 1];
+      return last ? map[last] : "S";
+    }
+    stopAll() {
+      this.heldKeys.length = 0;
+      this.activeButton = null;
+      this.setCommand("S");
+    }
+
+    startRepeat() {
+      this.stopRepeat();
+      this.timer = setInterval(() => this.send(this.current), REPEAT_MS);
+    }
+    stopRepeat() { if (this.timer) { clearInterval(this.timer); this.timer = null; } }
+
+    // Bluetooth clásico (HC-06 / BT-04) vía Web Serial
+    async connectSerial() {
+      try {
+        this.setStatus("busy", "Conectando…");
+        let port;
+        try {
+          // En Android solo hay puertos Bluetooth: se filtran para mostrar los módulos emparejados
+          const opts = { allowedBluetoothServiceClassIds: [SPP_UUID] };
+          if (isAndroid) opts.filters = [{ bluetoothServiceClassId: SPP_UUID }];
+          port = await navigator.serial.requestPort(opts);
+        } catch (e) {
+          if (e.name === "NotFoundError") throw e;  // canceló
+          port = await navigator.serial.requestPort();
+        }
+        if (players.some(p => p !== this && p.port === port)) {
+          throw new Error("Ese robot ya está conectado al otro jugador.");
+        }
+        await port.open({ baudRate: Number(document.getElementById("baud").value) });
+        const writer = port.writable.getWriter();
+        this.port = port;
+        this.link = {
+          write: (s) => writer.write(encoder.encode(s)),
+          close: async () => {
+            try { await writer.write(encoder.encode("S")); } catch {}
+            try { writer.releaseLock(); } catch {}
+            try { await port.close(); } catch {}
+          }
+        };
+        this.onDisconnectEvt = () => this.handleLost("El módulo se desconectó.");
+        port.addEventListener("disconnect", this.onDisconnectEvt);
+        this.onConnected("robot");
+      } catch (e) { this.onConnectError(e); }
+    }
+
+    // Bluetooth Low Energy (HM-10, BT05…)
+    async connectBle() {
+      try {
+        this.setStatus("busy", "Buscando…");
+        const device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: [BLE_SERVICE] });
+        this.setStatus("busy", "Conectando…");
+        const server = await device.gatt.connect();
+        const ch = await (await server.getPrimaryService(BLE_SERVICE)).getCharacteristic(BLE_CHAR);
+        const write = ch.properties.writeWithoutResponse
+          ? (s) => ch.writeValueWithoutResponse(encoder.encode(s))
+          : (s) => ch.writeValue(encoder.encode(s));
+        this.link = {
+          write,
+          close: async () => { try { await write("S"); } catch {} try { device.gatt.disconnect(); } catch {} }
+        };
+        device.addEventListener("gattserverdisconnected", () => this.handleLost("El módulo BLE se desconectó."));
+        this.onConnected(device.name || "BLE");
+      } catch (e) { this.onConnectError(e); }
+    }
+
+    onConnected(name) {
+      this.setStatus("on", "Conectado");
+      this.setHint("¡Listo! Mantén presionadas las flechas para mover el robot.");
+      this.refreshButtons();
+      this.setCommand("S");
+      this.startRepeat();
+    }
+    onConnectError(e) {
+      console.error(e);
+      this.link = null; this.port = null;
+      this.setStatus("off", "Desconectado");
+      this.refreshButtons();
+      if (e && e.name === "NotFoundError") { this.setHint("No se eligió ningún dispositivo."); return; }
+      let msg = "No se pudo conectar: " + (e && e.message ? e.message : e);
+      if (e && e.name === "NetworkError") msg += " Revisa que el robot esté encendido, emparejado y que no lo use otro programa.";
+      this.setHint(msg, true);
+    }
+    handleLost(msg) {
+      if (!this.link) return;
+      this.stopRepeat();
+      this.link = null; this.port = null;
+      this.setCommand("S");
+      this.setStatus("off", "Desconectado");
+      this.setHint(msg, true);
+      this.refreshButtons();
+    }
+    async disconnect() {
+      this.stopRepeat();
+      const l = this.link, port = this.port;
+      this.link = null; this.port = null;
+      if (port && this.onDisconnectEvt) port.removeEventListener("disconnect", this.onDisconnectEvt);
+      if (l) await l.close();
+      this.setCommand("S");
+      this.setStatus("off", "Desconectado");
+      this.setHint("Desconectado.");
+      this.refreshButtons();
+    }
+    applyMode() {
+      this.heldKeys.length = 0;
+      this.keys.innerHTML = KEY_HINTS[mode][this.num] || "";
+    }
+  }
+
+  // ---------- Jugadores ----------
+  const container = document.getElementById("players");
+  const btnMode = document.getElementById("btnMode");
+  let mode = "single";
+  const players = [new Player(1)];
+  container.appendChild(players[0].el);
+
+  async function setMode(m) {
+    mode = m;
+    if (m === "dual" && players.length === 1) {
+      const p2 = new Player(2);
+      players.push(p2);
+      container.appendChild(p2.el);
+    } else if (m === "single" && players.length === 2) {
+      const p2 = players.pop();
+      await p2.disconnect();
+      p2.el.remove();
+    }
+    btnMode.textContent = m === "dual" ? "− Quitar jugador 2" : "+ Jugador 2 en esta compu";
+    players.forEach(p => { p.applyMode(); p.setCommand(p.activeButton ? p.current : "S"); });
+    store.set("sumo-mode", m);
+  }
+  btnMode.addEventListener("click", () => setMode(mode === "dual" ? "single" : "dual"));
+
+  // ---------- Teclado ----------
+  function playerForKey(code) {
+    const maps = KEYMAPS[mode];
+    for (const p of players) if (maps[p.num] && maps[p.num][code]) return p;
+    return null;
+  }
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "Space") { e.preventDefault(); players.forEach(p => p.stopAll()); return; }
+    const p = playerForKey(e.code);
+    if (!p) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    if (!p.heldKeys.includes(e.code)) p.heldKeys.push(e.code);
+    p.setCommand(p.keyCommand());
+  });
+  window.addEventListener("keyup", (e) => {
+    const p = playerForKey(e.code);
+    if (!p) return;
+    const i = p.heldKeys.indexOf(e.code);
+    if (i === -1) return;
+    p.heldKeys.splice(i, 1);
+    if (!p.activeButton) p.setCommand(p.keyCommand());
+  });
+
+  // Seguridad: si la ventana pierde el foco, detener todos los robots
+  window.addEventListener("blur", () => players.forEach(p => p.stopAll()));
+  document.addEventListener("visibilitychange", () => { if (document.hidden) players.forEach(p => p.stopAll()); });
+
+  // ---------- Avisos de compatibilidad ----------
+  const notes = [];
+  if (isIOS) notes.push("En iPhone/iPad ningún navegador puede conectarse al HC-06/BT-04 (Apple no lo permite). Usa un celular Android con Chrome o una computadora.");
+  else if (!hasSerial && isAndroid) notes.push("Abre esta página en Google Chrome (versión 137 o más nueva) para conectarte al HC-06/BT-04. Actualiza Chrome desde la Play Store si no aparece el botón.");
+  else if (!hasSerial) notes.push("Este navegador no puede conectarse al HC-06/BT-04: usa Google Chrome o Microsoft Edge (en computadora o en celular Android).");
+  if (!window.isSecureContext) notes.push("Abre la página desde https:// o desde el archivo en tu computadora; si no, el navegador bloquea Bluetooth.");
+  document.getElementById("notice").textContent = notes.join(" ");
+
+  const isTouch = matchMedia("(hover: none) and (pointer: coarse)").matches;
+  setMode(!isTouch && store.get("sumo-mode") === "dual" ? "dual" : "single");
+})();
+</script>
+</body>
+</html>
